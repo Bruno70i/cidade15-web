@@ -2,9 +2,11 @@
 
 // Busca de cidade no topo da tela, com sugestões enquanto a pessoa digita.
 // Só lista cidades já analisadas. Setas escolhem, Enter abre, Esc fecha.
+// Cada sugestão mostra onde fica a cidade ("Santos, SP"), porque há nomes repetidos
+// em estados diferentes (ex.: "Bom Jesus" existe em vários estados).
 (() => {
     const el = (id) => document.getElementById(id);
-    let cidades = [];           // { id, nome, chave }
+    let cidades = [];           // { id, nome, chave, pais }
     let sugestoes = [];         // cidades mostradas embaixo da busca
     let ativa = -1;             // sugestão destacada pelas setas
     let aoEscolher = () => {};  // função do app.js que abre a cidade
@@ -17,12 +19,28 @@
         return String(texto ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     }
 
+    // Onde fica a cidade: no Brasil, a sigla do estado ("SP"); nos outros países,
+    // a província e o país ("Gironda, França"), ou só o país quando a província tem
+    // o mesmo nome da cidade ("Paris, França"). O estado só é conhecido depois que os
+    // contornos das cidades chegam (regioes.js); até lá aparece só o país.
+    function local(cidade) {
+        const regioes = window.RegioesMapa;
+        const [paisId, estadoId] = regioes?.caminhoCidade(cidade.id) ?? [];
+        const pais = (paisId && regioes.obter(paisId)?.nome) || cidade.pais || "";
+        const estado = estadoId ? regioes.obter(estadoId) : null;
+        if (estado?.sigla) return estado.sigla;
+        if (estado?.nome && normalizar(estado.nome) !== cidade.chave) return pais ? `${estado.nome}, ${pais}` : estado.nome;
+        return pais;
+    }
+
     // Primeiro as cidades que COMEÇAM com o texto, depois as que o CONTÊM.
+    // Nomes iguais ficam juntos, em ordem de estado (Bom Jesus, GO; Bom Jesus, PI…).
     function buscar(texto) {
         const termo = normalizar(texto);
         if (!termo) return [];
-        const comecam = cidades.filter((cidade) => cidade.chave.startsWith(termo));
-        const contem = cidades.filter((cidade) => !cidade.chave.startsWith(termo) && cidade.chave.includes(termo));
+        const ordem = (a, b) => a.nome.localeCompare(b.nome, "pt-BR") || local(a).localeCompare(local(b), "pt-BR");
+        const comecam = cidades.filter((cidade) => cidade.chave.startsWith(termo)).sort(ordem);
+        const contem = cidades.filter((cidade) => !cidade.chave.startsWith(termo) && cidade.chave.includes(termo)).sort(ordem);
         return [...comecam, ...contem].slice(0, 8);
     }
 
@@ -41,7 +59,9 @@
             // Cor e nota da cidade no mapa-múndi, vinculadas pelo ID.
             const nota = window.MapaMundo.notaECor(cidade.id);
             const selo = nota ? `<span class="nota"><i style="background:${nota.cor}"></i>${nota.texto}</span>` : "";
-            return `<li id="sugestao-${i}" role="option" aria-selected="${i === ativa}" data-indice="${i}"><span>${escapar(cidade.nome)}</span>${selo}</li>`;
+            const onde = local(cidade);
+            const nome = `${escapar(cidade.nome)}${onde ? `<span class="local">, ${escapar(onde)}</span>` : ""}`;
+            return `<li id="sugestao-${i}" role="option" aria-selected="${i === ativa}" data-indice="${i}"><span class="cidade">${nome}</span>${selo}</li>`;
         }).join("");
         if (ativa >= 0) campo.setAttribute("aria-activedescendant", `sugestao-${ativa}`);
     }
@@ -91,8 +111,15 @@
         // Lista de cidades analisadas (vem do resumo da API).
         atualizar(resumo) {
             cidades = resumo
-                .map((item) => ({ id: String(item.city_id), nome: item.name, chave: normalizar(item.name) }))
+                .map((item) => ({ id: String(item.city_id), nome: item.name, chave: normalizar(item.name), pais: item.country }))
                 .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+        },
+        // Os estados das cidades ficaram prontos: refaz a lista, se ela estiver aberta.
+        redesenhar() {
+            if (el("sugestoes").hidden) return;
+            sugestoes = buscar(el("busca").value);
+            ativa = sugestoes.length ? 0 : -1;
+            desenhar();
         },
         // Mostra o nome da cidade aberta (ou limpa, ao voltar para o mundo).
         mostrarNome(nome) {

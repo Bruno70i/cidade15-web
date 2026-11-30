@@ -457,6 +457,16 @@
 
     // Menu
     $("botao-menu").addEventListener("click", () => alternar($("botao-menu"), $("menu")));
+    // O menu ☰ fecha sozinho quando a pessoa clica (ou toca) fora dele: no mapa, no card,
+    // na busca, no (i)... Assim ele não fica por cima do resto da tela. Os outros painéis
+    // continuam abertos enquanto a pessoa mexe no site. "capture" = ouve o clique antes de
+    // qualquer outra parte da página, mesmo que ela não deixe o clique seguir adiante.
+    const fecharMenuSeFora = (evento) => {
+      if ($("menu").hidden || evento.target.closest?.("#menu, #botao-menu")) return;
+      alternar($("botao-menu"), $("menu"), false);
+    };
+    document.addEventListener("pointerdown", fecharMenuSeFora, { capture: true });
+    document.addEventListener("focusin", fecharMenuSeFora); // quem navega pelo teclado (Tab)
     $("ranking-cidades").addEventListener("click", evento => {
       if (evento.target.closest("button[data-cidade]")) alternar($("botao-menu"), $("menu"), false);
     });
@@ -584,6 +594,7 @@
   criarMapa();
   window.MapaMundo.aoMudarRegioes = () => {
     if (dadosProntos && !estado.cidade) desenharNavegacaoRegional(navegacao.ler().caminho);
+    window.Busca.redesenhar(); // a busca passa a mostrar o estado de cada cidade
   };
   window.MapaMundo.aoMudarNotas = () => { if (!estado.cidade) desenharLegenda(); };
   window.MapaCidade.iniciar(mapa, { carregando, erro: avisar });

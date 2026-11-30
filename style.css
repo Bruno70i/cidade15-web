@@ -181,6 +181,10 @@ body.adicionando #mapa { cursor: crosshair; }
 .sugestoes li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; cursor: pointer; }
 .sugestoes li[aria-selected="true"], .sugestoes li:hover { background: var(--superficie-suave); }
 .sugestoes .sem-resultado { color: var(--texto-suave); cursor: default; }
+/* Nome da cidade + onde ela fica ("Santos, SP"). Em tela estreita a linha quebra em vez de
+   cortar: o estado é justamente o que diferencia cidades com o mesmo nome. */
+.sugestoes .cidade { min-width: 0; overflow-wrap: anywhere; }
+.sugestoes .local { color: var(--texto-suave); white-space: nowrap; }
 .nota { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; color: var(--texto-suave); flex: none; }
 .nota i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); }
 
